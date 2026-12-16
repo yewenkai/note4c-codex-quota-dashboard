@@ -1,0 +1,18 @@
+[Unit]
+Description=Render a read-only WeekBoard snapshot for NOTE4C
+[Service]
+Type=oneshot
+User=note4c-agenda
+Group=www-data
+WorkingDirectory=/opt/note4c-agenda
+ExecStart=/opt/note4c-agenda/venv/bin/python -B agenda.py /run/note4c-tasks.json /srv/note4c/public/agenda font/usr/share/fonts/truetype/wqy/wqy-microhei.ttc
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/root/weekboard/tasks.json:/run/note4c-tasks.json
+ReadWritePaths=/srv/note4c/public/agenda
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=
+UMask=0027

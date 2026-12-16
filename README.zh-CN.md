@@ -1,10 +1,18 @@
 # NOTE4C Codex 多账号额度看板
 
+新版支持独立的额度和日程图片，按键切页、配网修复及部署说明见[双看板操作手册](docs/dashboard-pages.zh-CN.md)。
+
 这是一个面向 **ZECTRIX NOTE4C 4C 四色墨水屏**的自托管 Codex 额度看板。它固定显示 3 个 Business / Plus 账号的 5 小时额度、周额度、点数和可用重置次数。页头最多同时显示 2 个 Free 账号的额度，并高亮当前选中的 Free 账号。
 
 ![使用虚构账号生成的示例画面](docs/images/dashboard-sample.png)
 
 > 图片中的账号均为虚构示例，不来自真实部署。
+
+## 独立的工作日程页
+
+上下键切换额度和日程，确认键检查当前页更新。日程只显示今天和未排期的未完成事项。标题较长时自动换行，任务较少时放大文字。设备只读，不回写任务。
+
+![模拟日程示例](docs/images/agenda-sample.png)
 
 ## 它解决什么问题
 
@@ -24,7 +32,7 @@ NOTE4C 无法直接访问 OpenAI API，也不适合保存 Codex 登录令牌。�
 | Mac | 已安装并登录 Codex CLI；定时任务只在 Mac 醒着时运行 |
 | 多账号工具 | 第三方 [`codex-auth`](https://github.com/Loongphy/codex-auth)，本项目测试版本为 0.3.1，注册表为 schema 4 |
 | Node.js | macOS 启动脚本查找 Node.js 22.21+ |
-| Relay 构建 | Rust 1.85+，以及 `ssh`、`scp` |
+| Relay 构建 | Rust 1.85+，以及 OpenSSH 的 `sftp` 客户端 |
 | 公网服务 | 任意可从 Mac 和 NOTE4C 访问的 VPS/静态 HTTPS 主机；22 用于 SSH 发布，80/443 用于签发证书和 HTTPS 读取 |
 | TLS | NOTE4C 只接受 HTTPS，证书必须能被 ESP-IDF CA bundle 信任；推荐使用域名和正常的 443 端口 |
 | 固件构建 | ESP-IDF 6.0.2、Python 3、可传数据的 USB 线 |
@@ -154,8 +162,8 @@ note4c-quota-refresh
 ```bash
 git clone https://github.com/LazyYoun/youn-ink-fourcolor-firmware.git
 cd youn-ink-fourcolor-firmware
-git checkout 23f5e341cb1f7ccf26bb96f2bad13d192beef5df
-git apply /path/to/note4c-codex-quota-dashboard/firmware/patches/0001-note4c-4c-codex-quota-dashboard.patch
+git checkout 8907e59300fde3b77a385dba9f3070b0de17b4c8
+git apply /path/to/note4c-codex-quota-dashboard/firmware/patches/note4c-pages-8907e59.patch
 cd firmware
 idf.py set-target esp32s3
 idf.py build
@@ -182,7 +190,7 @@ curl -X POST "http://NOTE4C_LAN_IP/settings" \
   }'
 ```
 
-配置成功且网络可用时，固件会立即同步并自动进入保留图片 `codexquota` 的全屏页面。此后每次成功发布新 revision，设备都会在下一次轮询时自动覆盖并显示。浏览器访问 `https://quota.example.com/`，输入同一组只读用户名和密码，也能看到同步预览。
+固件会优先恢复上次选择的缓存页，联网后分别检查额度和日程清单。新版本覆盖对应缓存，只刷新正在看的页面。浏览器访问 `https://quota.example.com/`，输入同一组只读用户名和密码，也能看到同步预览。
 
 ## 安全边界
 

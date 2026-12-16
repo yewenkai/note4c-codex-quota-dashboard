@@ -10,6 +10,12 @@ A Mac refreshes usage with `codex-auth`, renders a 400×300 four-color frame, an
 
 After setup, run `note4c-quota-refresh` at any time to force a quota refresh and immediate upload. The device checks for a new revision every five minutes by default.
 
+## Optional agenda page
+
+The [dual-page firmware](docs/dashboard-pages.zh-CN.md) keeps the quota frame and a separate WeekBoard agenda in local storage. Press Up or Down to switch pages. Press Confirm to check the visible page for updates. The agenda shows unfinished tasks for today and unscheduled items. It never changes task status.
+
+![Synthetic agenda example](docs/images/agenda-sample.png)
+
 ## Highlights
 
 - Fixed three-account layout for Business and Plus plans.
@@ -54,6 +60,6 @@ This repository does not contain prebuilt firmware, account tokens, server crede
 
 ## Upstream and license
 
-The relay is inspired by [`BarryBarrywu/codex-zectrix-dashboard`](https://github.com/BarryBarrywu/codex-zectrix-dashboard). The firmware patch targets [`LazyYoun/youn-ink-fourcolor-firmware`](https://github.com/LazyYoun/youn-ink-fourcolor-firmware) at commit `23f5e341cb1f7ccf26bb96f2bad13d192beef5df`. All three projects use the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The relay is inspired by [`BarryBarrywu/codex-zectrix-dashboard`](https://github.com/BarryBarrywu/codex-zectrix-dashboard). The firmware patch targets [`LazyYoun/youn-ink-fourcolor-firmware`](https://github.com/LazyYoun/youn-ink-fourcolor-firmware) at commit `8907e59300fde3b77a385dba9f3070b0de17b4c8`. All three projects use the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Codex and OpenAI are trademarks of their respective owners. This community project is not affiliated with or endorsed by OpenAI, ZECTRIX, `codex-auth`, or the upstream firmware authors.

@@ -1,5 +1,7 @@
 # NOTE4C 4C 固件补丁与刷机
 
+新版支持独立的额度和日程图片，按键切页、配网修复及部署说明见[双看板操作手册](dashboard-pages.zh-CN.md)。
+
 ## 支持范围
 
 本补丁仅针对：
@@ -7,7 +9,7 @@
 - ZECTRIX NOTE4C 4C；
 - ESP32-S3 N16R8；
 - 400×300 SSD2683 BWRY 四色屏；
-- 上游 [`LazyYoun/youn-ink-fourcolor-firmware`](https://github.com/LazyYoun/youn-ink-fourcolor-firmware) 提交 `23f5e341cb1f7ccf26bb96f2bad13d192beef5df`；
+- 上游 [`LazyYoun/youn-ink-fourcolor-firmware`](https://github.com/LazyYoun/youn-ink-fourcolor-firmware) 提交 `8907e59300fde3b77a385dba9f3070b0de17b4c8`；
 - ESP-IDF 6.0.2。
 
 不要把它刷到 NOTE4 黑白版或其他板型。刷机有使设备暂时无法启动的风险；开始前请确认有可用的上游恢复固件，并记录原有 Wi-Fi/设备设置。
@@ -17,8 +19,8 @@
 - 增加后台 HTTPS quota client；
 - 使用 Basic Auth 读取 manifest 和 BWRY 原始帧；
 - 校验 schema、尺寸、格式、路径和 SHA-256；
-- 把成功画面保存为保留照片 `codexquota`；
-- 新 revision 到达时自动全屏显示；
+- 把两张图片分别保存为 `codexquota` 和 `weekagenda`；
+- 仅重绘当前可见且内容有变化的看板；
 - 同一相册页面内更新时强制重绘，避免仍显示旧 framebuffer；
 - 在局域网 `/settings` 接口增加看板配置，读取配置时不返回密码；
 - 排除 NOTE4C 没有使用的 camera/video 组件，使固定版本能在 ESP-IDF 6.0.2 下构建。
@@ -30,11 +32,11 @@
 ```bash
 git clone https://github.com/LazyYoun/youn-ink-fourcolor-firmware.git
 cd youn-ink-fourcolor-firmware
-git checkout 23f5e341cb1f7ccf26bb96f2bad13d192beef5df
+git checkout 8907e59300fde3b77a385dba9f3070b0de17b4c8
 git apply --check \
-  /path/to/note4c-codex-quota-dashboard/firmware/patches/0001-note4c-4c-codex-quota-dashboard.patch
+  /path/to/note4c-codex-quota-dashboard/firmware/patches/note4c-pages-8907e59.patch
 git apply \
-  /path/to/note4c-codex-quota-dashboard/firmware/patches/0001-note4c-4c-codex-quota-dashboard.patch
+  /path/to/note4c-codex-quota-dashboard/firmware/patches/note4c-pages-8907e59.patch
 ```
 
 如果 `git apply --check` 失败，不要强行应用到更新的上游版本；先对比上游变更并移植补丁。

@@ -907,6 +907,12 @@ pub fn publish_over_ssh(
     validate_remote_component(&config.host, "host")?;
     validate_remote_component(&config.user, "user")?;
     validate_remote_path(&config.remote_root)?;
+    if manifest.revision.len() != 64
+        || !manifest.revision.bytes().all(|b| b.is_ascii_hexdigit())
+        || manifest.frame.path != format!("frames/{}.bin", manifest.revision)
+    {
+        return Err(QuotaRelayError::UnsafeRemote("frame.path".into()));
+    }
     let target = format!("{}@{}", config.user, config.host);
     let remote_frame = format!("{}/{}", config.remote_root, manifest.frame.path);
     let remote_frame_tmp = format!("{remote_frame}.tmp.{}", std::process::id());
@@ -915,53 +921,44 @@ pub fn publish_over_ssh(
     let remote_manifest = format!("{}/manifest.json", config.remote_root);
     let remote_manifest_tmp = format!("{remote_manifest}.tmp.{}", std::process::id());
 
-    run(Command::new("scp")
-        .arg("-q")
-        .arg("-i")
+    // A single SFTP session avoids repeated SSH handshakes. Each attempt
+    // restages all files before renaming, with the manifest committed last.
+    let batch = format!(
+        "put {} {remote_frame_tmp}\n\
+         put preview.png {remote_preview_tmp}\n\
+         put manifest.json {remote_manifest_tmp}\n\
+         rename {remote_frame_tmp} {remote_frame}\n\
+         rename {remote_preview_tmp} {remote_preview}\n\
+         rename {remote_manifest_tmp} {remote_manifest}\n",
+        manifest.frame.path
+    );
+    let mut command = Command::new("sftp");
+    command
+        .current_dir(state_directory)
+        .args(["-q", "-oBatchMode=yes", "-oConnectTimeout=10", "-i"])
         .arg(&config.identity_file)
-        .arg(state_directory.join(&manifest.frame.path))
-        .arg(format!("{target}:{remote_frame_tmp}")))?;
-    run(Command::new("scp")
-        .arg("-q")
-        .arg("-i")
-        .arg(&config.identity_file)
-        .arg(state_directory.join("preview.png"))
-        .arg(format!("{target}:{remote_preview_tmp}")))?;
-    run(Command::new("scp")
-        .arg("-q")
-        .arg("-i")
-        .arg(&config.identity_file)
-        .arg(state_directory.join("manifest.json"))
-        .arg(format!("{target}:{remote_manifest_tmp}")))?;
-    run(Command::new("ssh")
-        .arg("-i")
-        .arg(&config.identity_file)
-        .arg(&target)
-        .arg("mv")
-        .arg("--")
-        .arg(&remote_frame_tmp)
-        .arg(&remote_frame)
-        .arg("&&")
-        .arg("mv")
-        .arg("--")
-        .arg(&remote_preview_tmp)
-        .arg(&remote_preview)
-        .arg("&&")
-        .arg("mv")
-        .arg("--")
-        .arg(&remote_manifest_tmp)
-        .arg(&remote_manifest))?;
-    Ok(())
-}
+        .args(["-b", "-", "--", &target])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null());
 
-fn run(command: &mut Command) -> Result<(), QuotaRelayError> {
-    let rendered = format!("{command:?}");
-    let status = command.status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(QuotaRelayError::CommandFailed(rendered, status.code()))
+    for delay in [1, 2, 4, 8, 15, 0] {
+        use std::io::Write;
+        let mut child = command.spawn()?;
+        let sent = child.stdin.take().unwrap().write_all(batch.as_bytes());
+        let status = child.wait()?;
+        if status.success() {
+            sent?;
+            return Ok(());
+        }
+        if delay == 0 {
+            return Err(QuotaRelayError::CommandFailed(
+                format!("{command:?}"),
+                status.code(),
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(delay));
     }
+    unreachable!()
 }
 
 fn validate_remote_component(value: &str, name: &'static str) -> Result<(), QuotaRelayError> {
@@ -1088,6 +1085,23 @@ mod tests {
             format!("frames/{}.bin", frame.sha256())
         );
         assert_eq!(manifest.frame.size, 30_000);
+    }
+
+    #[test]
+    fn sftp_rejects_unexpected_frame_paths_before_connecting() {
+        let config = SshPublisherConfig {
+            host: "example.invalid".into(),
+            user: "publisher".into(),
+            identity_file: "unused".into(),
+            remote_root: "/srv/note4c/public".into(),
+        };
+        let frame = render_paid_accounts(&accounts(), 1_790_000_000, &[]).unwrap();
+        let mut manifest = build_manifest(&frame, 1_790_000_000);
+        manifest.frame.path.push_str("\nquit");
+        assert!(matches!(
+            publish_over_ssh(&config, Path::new("."), &manifest),
+            Err(QuotaRelayError::UnsafeRemote(_))
+        ));
     }
 
     #[test]
