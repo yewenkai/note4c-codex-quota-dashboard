@@ -17,6 +17,20 @@ BLACK, WHITE, YELLOW, RED = range(4)
 PALETTE = [0, 0, 0, 255, 255, 255, 255, 214, 0, 220, 30, 30]
 
 
+def display_title(title):
+    # WeekBoard can prefix titles with emoji missing from the monochrome font.
+    plain = re.sub(r"^[\s\U0001F300-\U0001FAFF\uFE0F\u200D]+", "", title)
+    return " ".join(plain.split()) or "未命名任务"
+
+
+def load_font(path, size):
+    # Face 2 of Zen Hei is Sharp with native 12–16 px bitmap strikes.
+    face = 2 if Path(path).name == "wqy-zenhei.ttc" and size <= 16 else 0
+    return ImageFont.truetype(
+        str(path), size, index=face, layout_engine=ImageFont.Layout.BASIC
+    )
+
+
 def select(tasks, today):
     if not isinstance(tasks, list):
         raise TypeError("expected a task list")
@@ -28,9 +42,7 @@ def select(tasks, today):
             continue
         order = t.get("ord")
         key = (order if order is not None else 10**9, t["id"])
-        groups[int(t["date"] == "backlog")].append(
-            (key, " ".join(t["title"].split()) or "未命名任务")
-        )
+        groups[int(t["date"] == "backlog")].append((key, display_title(t["title"])))
     return [[title for _, title in sorted(rows)] for rows in groups]
 
 
@@ -38,7 +50,7 @@ def wrap(s, font, width):
     # Keep addresses and short Latin words intact. Split only oversized runs.
     lines = []
     line = ""
-    for token in re.findall(r"[A-Za-z0-9_./:@%+\-]+|.", s):
+    for token in re.findall(r"[A-Za-z0-9_./:@%+~\-]+|.", s):
         if font.getlength(line + token) > width and line:
             carry = ""
             if token in "，。！？；：、）】》”" and len(line) > 1:
@@ -88,12 +100,12 @@ def layout(groups, font):
 
 def typography(groups, fonts):
     # Reserve 48 px for the date, 26 px per section and 10 px for margins.
-    for size, leading in [(20, 27), (19, 25), (18, 23), (16, 19)]:
+    for size, leading in [(20, 27), (16, 22), (16, 19)]:
         sections = list(layout(groups, fonts[size]))
         count = sum(len(lines) for rows, _ in sections for lines in rows)
         gaps = sum(max(0, len(rows) - 1) for rows, _ in sections)
         slack = 190 - count * leading
-        if size == 16 or (
+        if leading == 19 or (
             slack >= gaps * 4
             and not any(
                 hidden or any(lines[-1].endswith("…") for lines in rows)
@@ -109,10 +121,7 @@ def render(tasks, today, font):
     im.putpalette(PALETTE)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
-    fonts = {
-        n: ImageFont.truetype(str(font), n)
-        for n in (14, 15, 16, 17, 18, 19, 20, 21, 32)
-    }
+    fonts = {n: load_font(font, n) for n in (16, 20, 21, 32)}
 
     def text(x, y, s, n=16, color=BLACK, anchor="lm", bold=False):
         d.text((x, y), s, font=fonts[n], fill=color, anchor=anchor)
@@ -123,15 +132,15 @@ def render(tasks, today, font):
     text(12, 23, today.strftime("%m"), 32, bold=True)
     d.line((55, 36, 65, 10), fill=RED, width=4)
     text(70, 23, today.strftime("%d"), 32, bold=True)
-    text(120, 26, "星期" + "一二三四五六日"[today.weekday()], 17)
+    text(120, 26, "星期" + "一二三四五六日"[today.weekday()], 16)
     d.rectangle((303, 29, 386, 36), fill=YELLOW)
-    text(303, 22, "工作日程", 20, bold=True)
+    text(303, 22, "工作日程", 20)
     d.rectangle((14, 46, 385, 47), fill=BLACK)
 
     if not any(groups):
         d.ellipse((174, 97, 226, 149), fill=YELLOW)
         d.line([(186, 122), (197, 133), (215, 112)], fill=BLACK, width=4)
-        text(200, 178, "今天暂无待办", 21, BLACK, "mm", True)
+        text(200, 178, "今天暂无待办", 21, BLACK, "mm")
         text(200, 210, "暂无未排期事项", 16, BLACK, "mm")
         return im
 
@@ -144,16 +153,16 @@ def render(tasks, today, font):
             d.line((14, y, 385, y), fill=BLACK)
             y += 3
         d.rectangle((14, y + 5, 21, y + 21), fill=YELLOW if section else RED)
-        text(30, y + 13, "未排期" if section else "今天", 17, bold=True)
+        text(30, y + 13, "未排期" if section else "今天", 16)
         status = f"{count} 项" if count else "暂无安排"
         if hidden:
             status = f"共 {count} 项    另有 {hidden} 项未显示"
-        text(385, y + 13, status, 15, BLACK, "rm")
+        text(385, y + 13, status, 16, BLACK, "rm")
         y += 26
         for i, lines in enumerate(rows):
             if i:
                 y += gap
-            text(14, y + leading // 2, f"{i + 1:02}", 14)
+            text(14, y + leading // 2, f"{i + 1:02}", 16)
             for line in lines:
                 text(41, y + leading // 2, line, size)
                 y += leading

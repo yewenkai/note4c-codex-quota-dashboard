@@ -10,7 +10,7 @@ from agenda import pack, publish, render, select
 
 TODAY = date(2026, 12, 16)
 FONT = Path(
-    os.environ.get("AGENDA_FONT", "font/usr/share/fonts/truetype/wqy/wqy-microhei.ttc")
+    os.environ.get("AGENDA_FONT", "font/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 )
 TASKS = [
     {"id": i, "title": title, "date": day, "done": False}
@@ -45,9 +45,9 @@ class TestAgenda(unittest.TestCase):
             pack(render(TASKS, TODAY, FONT)),
             pack(render([TASKS[2], TASKS[1]], TODAY, FONT)),
         )
-        from agenda import ImageFont, layout
+        from agenda import layout, load_font
 
-        font = ImageFont.truetype(str(FONT), 16)
+        font = load_font(FONT, 16)
         a, b = layout([[], ["测" * 97, "第二项"]], font)
         self.assertEqual("".join(b[0][0]), "测" * 97)
         self.assertEqual(b[1], 0)
@@ -57,9 +57,9 @@ class TestAgenda(unittest.TestCase):
             select([dict(TASKS[0], done=1)], TODAY)
 
     def test_typography(self):
-        from agenda import TEXT_WIDTH, ImageFont, typography, wrap
+        from agenda import TEXT_WIDTH, load_font, typography, wrap
 
-        fonts = {n: ImageFont.truetype(str(FONT), n) for n in (16, 18, 19, 20)}
+        fonts = {n: load_font(FONT, n) for n in (16, 18, 19, 20)}
         lines = wrap("测" * 17 + "。 地址 192.0.2.100:8080", fonts[20], TEXT_WIDTH)
         self.assertTrue(any("192.0.2.100:8080" in line for line in lines))
         self.assertFalse(any(line.startswith("。") for line in lines))
@@ -81,6 +81,18 @@ class TestAgenda(unittest.TestCase):
                     )
             self.assertLessEqual(height, 299)
         self.assertEqual(typography([["短标题"], []], fonts)[0], 20)
+
+    def test_native_bitmap(self):
+        from agenda import TEXT_WIDTH, display_title, load_font, wrap
+
+        self.assertEqual(display_title("📡 测试任务"), "测试任务")
+        font = load_font(FONT, 16)
+        self.assertEqual(font.getlength("工作日程"), 64)
+        if FONT.name == "wqy-zenhei.ttc":
+            self.assertIn("Sharp", font.getname()[0])
+            self.assertEqual(font.getlength("01"), 16)
+        addr = "192.0.2.100~120:16000"
+        self.assertIn(addr, wrap("测" * 16 + addr, font, TEXT_WIDTH))
 
     def test_publish(self):
         with TemporaryDirectory() as tmp:
