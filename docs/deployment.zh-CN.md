@@ -106,7 +106,8 @@ sudo systemctl reload nginx
 
 - `registryPath`：注册表的绝对路径，schema 4 使用 `CODEX_HOME/accounts/registry.json`，其中 `CODEX_HOME` 默认为 `~/.codex`；
 - `codexAuthBin`：schema 4 使用 `command -v codex-auth` 返回的新版 CLI 绝对路径；schema 3 继续使用仓库内的 `codex-auth-sequential-refresh.mjs`；
-- `expectedPaidAccounts`：当前布局必须为 `3`；
+- `expectedPaidAccounts`：需要展示的付费账号数量，支持 `1`–`3`，默认为 `3`；
+- `excludedAccountKeys`：可选的工作区标识数组，用于隐藏已取消订阅的工作区，并相应减少 `expectedPaidAccounts`；
 - `refreshAttempts`：新版 CLI 默认最多尝试 `3` 次；旧版顺序刷新器已逐账号重试，可设为 `1`；
 - `maximumCacheAgeSeconds`：文件监听发布允许的最大缓存年龄；
 - `accountLabels`：可选的显示别名映射，支持邮箱或 `account_key`，优先使用 `account_key`；
@@ -114,7 +115,7 @@ sudo systemctl reload nginx
 - `publisher.host`：域名或公网 IP，不写 `https://`；
 - `publisher.identityFile`：专用 SSH 私钥的绝对路径。
 
-先手工执行一次 `sync --refresh`。只有 3 个付费账号都得到实时成功响应，并且每个账号都同时包含 300 分钟与 10080 分钟额度窗口时才会发布；Free 账号的额度错误不会阻断。
+先手工执行一次 `sync --refresh`。只有需要展示的付费账号都得到实时成功响应，并且每个账号都同时包含 300 分钟与 10080 分钟额度窗口时才会发布；Free 账号的额度错误不会阻断。
 
 ### 安装手动强制刷新命令
 
@@ -164,7 +165,7 @@ launchctl bootstrap "gui/$(id -u)" \
 ## 故障时的保留策略
 
 - 任一付费账号最终刷新失败：保留上一张成功画面；
-- 付费账号不是恰好 3 个：不发布；
+- 排除隐藏工作区后，付费账号数量与 `expectedPaidAccounts` 不符：保留上一张成功画面；
 - 文件监听遇到超过 5 分钟的缓存：不发布；
 - SSH/SCP 失败：旧 manifest 保持不变；
 - NOTE4C 遇到 DNS、TLS、Basic Auth、大小或 SHA-256 错误：保留上一张已验证画面；

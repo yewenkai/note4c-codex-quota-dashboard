@@ -34,7 +34,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
             ensure_no_args(args)?;
             let registry = CodexAuthRegistry::read(registry)?;
-            let accounts = registry.cached_quotas(3)?;
+            let expected_count = registry
+                .accounts
+                .iter()
+                .filter(|account| account.is_paid())
+                .count();
+            let accounts = registry.cached_quotas(expected_count)?;
             let frame = render_paid_accounts(
                 &accounts,
                 generated_at,
@@ -94,7 +99,7 @@ fn sync(
         return Ok(());
     }
 
-    let mut registry = CodexAuthRegistry::read(&config.registry_path)?;
+    let mut registry = config.read_registry()?;
     let started_at = now()?;
     let mut accounts = if refresh && registry.schema_version == 4 {
         let (latest_registry, quotas) = refresh_from_cli(&config, started_at)?;
@@ -108,7 +113,7 @@ fn sync(
                 .map(|account| account.email.clone())
                 .collect::<Vec<_>>();
             refresh_legacy_accounts(&config, &emails)?;
-            registry = CodexAuthRegistry::read(&config.registry_path)?;
+            registry = config.read_registry()?;
         }
         let cached = registry.cached_quotas(config.expected_paid_accounts)?;
         validate_freshness(
@@ -195,7 +200,7 @@ fn refresh_from_cli(
                 output.status
             )));
         }
-        let registry = CodexAuthRegistry::read(&config.registry_path)?;
+        let registry = config.read_registry()?;
         let quotas = live_quotas(
             &output.stdout,
             &registry,

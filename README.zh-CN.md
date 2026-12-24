@@ -2,7 +2,7 @@
 
 新版支持独立的额度和日程图片，按键切页、配网修复及部署说明见[双看板操作手册](docs/dashboard-pages.zh-CN.md)。
 
-这是一个面向 **ZECTRIX NOTE4C 4C 四色墨水屏**的自托管 Codex 额度看板。它固定显示 3 个 Business / Plus 账号的 5 小时额度、周额度、点数和可用重置次数。页头最多同时显示 2 个 Free 账号的额度，并高亮当前选中的 Free 账号。
+这是一个面向 **ZECTRIX NOTE4C 4C 四色墨水屏**的自托管 Codex 额度看板。它支持显示 1–3 个 Business / Plus 账号的 5 小时额度、周额度、点数和可用重置次数。页头最多同时显示 2 个 Free 账号的额度，并高亮当前选中的 Free 账号。
 
 ![使用虚构账号生成的示例画面](docs/images/dashboard-sample.png)
 
@@ -18,7 +18,7 @@
 
 NOTE4C 无法直接访问 OpenAI API，也不适合保存 Codex 登录令牌。本项目把链路拆成三段：
 
-1. Mac 调用 `codex-auth list --api --json`，按账号标识核验 3 个付费账号的额度；
+1. Mac 调用 `codex-auth list --api --json`，按账号标识核验配置中需要显示的付费账号额度；
 2. Rust relay 在本地生成 400×300、30,000 字节的 BWRY 2bpp 画面，再通过 SSH 发布到你的公网服务器；
 3. NOTE4C 只通过 HTTPS 读取 manifest 和新画面，SHA-256 校验成功后才覆盖旧画面。
 
@@ -45,7 +45,7 @@ codex-auth login
 codex-auth list --api
 ```
 
-请先确认 `codex-auth list --api` 能显示 3 个 Business / Plus 账号。账号注册表通常位于：
+请先确认 `codex-auth list --api` 能显示需要展示的 Business / Plus 账号，并将 `expectedPaidAccounts` 设为对应数量，支持 1–3 个，默认为 3。账号注册表通常位于：
 
 ```text
 ~/.codex/accounts/registry.json
@@ -75,7 +75,7 @@ sequenceDiagram
 - 其他时间和周末：整点尝试刷新。
 - Mac 休眠时不会主动运行；唤醒后由后续调度或注册表变化继续同步。
 - 注册表有变化时，监听任务检查付费缓存是否足够新，通过后发布画面。
-- 强制刷新依据本次 API 结果，三个付费账号都成功才发布。Free 账号刷新失败时，付费画面仍可更新。
+- 强制刷新依据本次 API 结果，需要展示的付费账号都成功才发布。Free 账号刷新失败时，付费画面仍可更新。
 - 每个账号左半段显示 5 小时剩余百分比、重置倒计时和进度条，右半段显示周剩余百分比、重置倒计时和进度条。
 - 点数和重置次数缺失时显示 `-`，收到零值时显示 `0`。
 - 每个 Free 账号分别显示剩余百分比和重置日期、时间，剩余 100% 时也显示。已到重置时间但尚未取得新额度时显示「重置待确认」。
@@ -132,6 +132,8 @@ cp deploy/macos/note4c-scheduled-sync.sh \
 编辑 `note4c-sync.json`，将 `codexAuthBin` 设为 `command -v codex-auth` 返回的绝对路径，并填写服务器地址和 SSH 私钥。升级已有的 schema 4 部署时，用新构建的 relay 替换旧程序，同时将 `codexAuthBin` 从顺序刷新脚本改为新版 CLI。仍使用 schema 3 的部署继续用原来的顺序刷新脚本。
 
 `accountLabels` 可以用邮箱或 `account_key` 指定显示别名。同一邮箱下有多个工作区时，可以用 `codex-auth list --json` 返回的 `account_key` 分别命名，账号标识的配置优先于邮箱配置。
+
+取消某个工作区的订阅后，可在 `excludedAccountKeys` 数组填入该工作区的 `account_key`，并相应减少 `expectedPaidAccounts`。例如从 3 个付费账号减少到 2 个时，将其设为 `2`。按工作区标识排除可保留同邮箱的 Free 账号，配置保存在本机。
 
 ```json
 "accountLabels": {

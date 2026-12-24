@@ -18,7 +18,7 @@ The [dual-page firmware](docs/dashboard-pages.zh-CN.md) keeps the quota frame an
 
 ## Highlights
 
-- Fixed three-account layout for Business and Plus plans.
+- Supports one to three Business and Plus accounts, with optional workspace exclusions.
 - Shows both five-hour and weekly remaining percentages, reset countdowns, and progress bars for every paid account.
 - Shows credit balance and available reset credits, with a dash for missing values.
 - Shows two Free accounts in the header, with separate balances and reset times. The selected account is highlighted.

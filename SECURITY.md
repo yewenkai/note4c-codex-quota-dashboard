@@ -29,7 +29,7 @@ The manifest contains only revision, timestamp, frame path, SHA-256, size, forma
 
 ## Safe failure behavior
 
-The relay does not publish when a paid account refresh is missing, account count differs from three, cached usage is stale, rendering fails, or SSH upload fails. Firmware keeps the previous frame when HTTPS, authentication, manifest validation, frame length, SHA-256, or storage validation fails.
+The relay keeps the previous published frame when a displayed paid account refresh is missing, the displayed count differs from `expectedPaidAccounts`, cached usage is stale, rendering fails, or SSH upload fails. Firmware keeps the previous frame when HTTPS, authentication, manifest validation, frame length, SHA-256, or storage validation fails.
 
 ## Reporting
 

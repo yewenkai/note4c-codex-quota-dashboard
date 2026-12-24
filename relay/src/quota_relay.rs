@@ -312,7 +312,7 @@ impl CodexAuthAccount {
             .or_else(|| self.last_usage.as_ref()?.plan_type.as_deref())
     }
 
-    fn is_paid(&self) -> bool {
+    pub fn is_paid(&self) -> bool {
         paid_plan(self.plan()).is_some()
     }
 
@@ -453,9 +453,9 @@ pub fn render_paid_accounts(
     generated_at: i64,
     free: &[FreeAccountQuota],
 ) -> Result<BwryFrame, QuotaRelayError> {
-    if accounts.len() != 3 {
+    if !(1..=3).contains(&accounts.len()) {
         return Err(QuotaRelayError::Render(
-            "彩屏布局固定显示 3 个付费账号".into(),
+            "彩屏布局支持 1–3 个付费账号".into(),
         ));
     }
     let mut frame = BwryFrame::new();
@@ -465,15 +465,17 @@ pub fn render_paid_accounts(
 
     draw_header(&mut frame, (&header_font, &small_font), free, generated_at)?;
 
+    let row_height = 219 / accounts.len() as i32;
     for (index, account) in accounts.iter().enumerate() {
-        let y = 50 + index as i32 * 73;
+        let row_y = 50 + index as i32 * row_height;
+        let y = row_y + (row_height - 73) / 2;
         let plan_color = if account.plan == "Business" {
             BwryColor::Red
         } else {
             BwryColor::Yellow
         };
         if index > 0 {
-            frame.fill(14, y - 4, 372, 1, BwryColor::Black);
+            frame.fill(14, row_y - 4, 372, 1, BwryColor::Black);
         }
         frame.fill(14, y + 2, 57, 20, plan_color);
         draw_text(
@@ -806,6 +808,8 @@ pub struct SyncConfig {
     pub codex_auth_bin: PathBuf,
     #[serde(default = "default_expected_accounts")]
     pub expected_paid_accounts: usize,
+    #[serde(default)]
+    pub excluded_account_keys: Vec<String>,
     #[serde(default = "default_cache_age")]
     pub maximum_cache_age_seconds: i64,
     #[serde(default = "default_refresh_attempts")]
@@ -814,6 +818,16 @@ pub struct SyncConfig {
     pub account_labels: HashMap<String, String>,
     pub state_directory: PathBuf,
     pub publisher: Option<SshPublisherConfig>,
+}
+
+impl SyncConfig {
+    pub fn read_registry(&self) -> Result<CodexAuthRegistry, QuotaRelayError> {
+        let mut registry = CodexAuthRegistry::read(&self.registry_path)?;
+        registry
+            .accounts
+            .retain(|account| !self.excluded_account_keys.contains(&account.account_key));
+        Ok(registry)
+    }
 }
 
 fn default_expected_accounts() -> usize {
@@ -1108,6 +1122,43 @@ mod tests {
     fn stale_account_blocks_publication() {
         let error = validate_freshness(&accounts(), 1_790_000_001).unwrap_err();
         assert!(matches!(error, QuotaRelayError::StaleUsage { .. }));
+    }
+
+    #[test]
+    fn excluded_workspace_keeps_same_email_free_account_and_renders_two_paid_rows() {
+        let directory = tempfile::tempdir().unwrap();
+        let registry_path = directory.path().join("registry.json");
+        let original = include_str!("../tests/fixtures/registry.sample.json");
+        fs::write(&registry_path, original).unwrap();
+        let config: SyncConfig = serde_json::from_value(serde_json::json!({
+            "registryPath": registry_path,
+            "codexAuthBin": "/unused",
+            "expectedPaidAccounts": 2,
+            "excludedAccountKeys": ["business-a"],
+            "stateDirectory": directory.path()
+        }))
+        .unwrap();
+        let registry = config.read_registry().unwrap();
+        let paid = registry
+            .cached_quotas(config.expected_paid_accounts)
+            .unwrap();
+        assert_eq!(paid.len(), 2);
+        assert!(
+            paid.iter()
+                .all(|account| account.account_key != "business-a")
+        );
+        assert!(
+            registry
+                .accounts
+                .iter()
+                .any(|account| account.account_key == "free-a")
+        );
+        let free = registry.free_quotas(&HashMap::new());
+        assert_eq!(free.len(), 2);
+        assert!(free[0].active);
+        let frame = render_paid_accounts(&paid, 1_786_431_600, &free).unwrap();
+        assert_eq!(frame.packed_bytes().len(), BWRY_FRAME_SIZE);
+        assert_eq!(fs::read_to_string(&config.registry_path).unwrap(), original);
     }
 
     #[test]
